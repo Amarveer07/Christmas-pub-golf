@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 160" preserveAspectRatio="xMidYMax slice">
+<defs><linearGradient id="snow" x2="0" y2="1"><stop stop-color="#e8e6e2"/><stop offset="1" stop-color="#fcfaf2"/></linearGradient></defs>
+<g fill="#fff4d4" opacity=".55"><circle cx="55" cy="30" r="2"/><circle cx="193" cy="11" r="2"/><circle cx="348" cy="46" r="1.5"/><circle cx="890" cy="12" r="2"/><circle cx="1090" cy="32" r="2"/><path d="M105 17v11m-5-5h10M725 25v10m-5-5h10" stroke="#fff4d4" stroke-width="1.5"/></g>
+<path d="M0 122 Q150 94 300 117 Q500 90 700 121 Q965 92 1200 111 L1200 160H0Z" fill="#d7d1c9"/>
+<g fill="#13352b" opacity=".94">
+ <path d="M44 117l23-65 23 65h-12l18 18H38l19-18Zm140 15 30-93 30 93h-15l15 21h-62l17-21Zm87-7 19-60 19 60h-11l14 19h-44l12-19Zm642 6 34-94 34 94h-15l17 23h-73l17-23Zm182 5 23-74 23 74h-11l14 18h-48l11-18Z"/>
+</g>
+<g fill="#e4e9e4"><path d="M62 65l5-13 5 13h-4l5 6h-12l5-6ZM204 67l10-28 9 28-9-6ZM948 67l-1-30-12 33Z"/></g>
+<g>
+<path d="M383 112V70l45-25 45 25v42z" fill="#59342d"/><path d="M376 75l52-34 53 34" fill="none" stroke="#eae0d5" stroke-width="6" stroke-linecap="round"/><rect x="421" y="88" width="14" height="24" fill="#3d241e"/><rect x="395" y="82" width="13" height="14" fill="#ffcb69"/><rect x="448" y="82" width="12" height="14" fill="#ffcb69"/>
+<path d="M540 125V83l35-23 36 23v42z" fill="#653b31"/><path d="M534 88l41-31 42 31" fill="none" stroke="#e8e5dd" stroke-width="5" stroke-linecap="round"/><rect x="565" y="103" width="13" height="22" fill="#452720"/><rect x="586" y="92" width="10" height="13" fill="#ffcb69"/>
+<path d="M750 119V69l43-29 43 29v50z" fill="#5b342b"/><path d="M742 75l51-38 52 38" fill="none" stroke="#f4e7da" stroke-width="6" stroke-linecap="round"/><rect x="788" y="95" width="13" height="24" fill="#42251e"/><rect x="761" y="80" width="13" height="15" fill="#ffcb69"/><rect x="815" y="80" width="13" height="15" fill="#ffcb69"/>
+</g>
+<path d="M0 138q133-18 241 5 99 13 197-5 98-22 205 0 126 21 242 3 151-29 315 2v17H0Z" fill="url(#snow)"/>
+</svg>

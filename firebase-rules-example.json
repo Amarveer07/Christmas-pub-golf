@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": "auth != null && auth.uid === 'gRcDNNx5uVeDNuy0gBzumMBgCJr1'",
+    ".write": "auth != null && auth.uid === 'gRcDNNx5uVeDNuy0gBzumMBgCJr1'",
+    "teams": { ".read": true },
+    "settings": { ".read": true },
+    "history": { ".read": true },
+    "events": {
+      "christmas-2026": { ".read": true }
+    }
+  }
+}
