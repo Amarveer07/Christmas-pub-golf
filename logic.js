@@ -67,6 +67,50 @@ export const stageAdj = (e,s,t) => (e.adjustments||[]).filter(a=>a.teamId===t.id
 export const globalAdj=(e,t)=>(e.adjustments||[]).filter(a=>a.teamId===t.id && !a.stageId).reduce((v,a)=>v+Number(a.points||0),0);
 export function stageScore(e,s,t){const base=baseScore(e,s,t);return base===null?null:base+stageAdj(e,s,t)}
 export function countComplete(e){return e.stages.filter(s=>stageComplete(e,s)).length;}
+// Use roster snapshots and stable IDs so a move or rename keeps a player's history.
+// The team leaderboard is calculated separately, never by adding these totals back in.
+export function individualScores(e){
+ const players = new Map();
+ const shared = new Map(e.teams.map(t => [t.id, 0]));
+ const stages = new Map(e.stages.filter(s => !e.skipped.includes(s.id))
+   .map(s => [s.id, stageComplete(e, s)]));
+ function player(id){
+  if (!players.has(id)) players.set(id, {sips: 0, adjustments: 0, pending: null});
+  return players.get(id);
+ }
+ for (const team of e.teams){
+  team.members.forEach(p => player(p.id));
+  for (const stage of e.stages){
+   if (!stages.has(stage.id) || !teamStageValid(e,stage,team)) continue;
+   const counted = stages.get(stage.id);
+   const score = e.scores[stage.id][team.id];
+   if (stage.kind === 'challenge'){
+    if (counted) shared.set(team.id, shared.get(team.id) + score.points);
+    continue;
+   }
+   for (const p of memberRoster(e,stage,team)){
+    const stats = player(p.id);
+    if (counted) stats.sips += score.players[p.id];
+    else stats.pending = (stats.pending ?? 0) + score.players[p.id];
+   }
+  }
+ }
+ for (const a of e.adjustments){
+  if (!shared.has(a.teamId) || (a.stageId && !stages.has(a.stageId))) continue;
+  const points = Number(a.points || 0);
+  if (a.stageId && !stages.get(a.stageId)){
+   if (a.playerId && teamStageValid(e,getStage(e,a.stageId),getTeam(e,a.teamId))){
+    const stats = player(a.playerId);
+    stats.pending = (stats.pending ?? 0) + points;
+   }
+  } else if (a.playerId) {
+   player(a.playerId).adjustments += points;
+  } else {
+   shared.set(a.teamId, shared.get(a.teamId) + points);
+  }
+ }
+ return {players, shared};
+}
 export function scoreboard(e){
  const counted=e.stages.filter(s=>stageComplete(e,s));
  const arr=e.teams.map((t,i)=>({team:t,points:counted.reduce((v,s)=>v+stageScore(e,s,t),0)+globalAdj(e,t),global:globalAdj(e,t),counted:counted.length,index:i}));

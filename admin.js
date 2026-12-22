@@ -1,5 +1,5 @@
 import {app,eventRef,REF_UID} from './config.js?v=3';
-import {defaultEvent,normalise,isCurrentSchema,clone,escapeHtml as E,ID,fmt,colorSafe,scoreboard,stageComplete,teamStageValid,baseScore,stageScore,getTeam,getStage,memberRoster,nextPendingStageId,record,snapshot,countComplete} from './logic.js?v=3';
+import {defaultEvent,normalise,isCurrentSchema,clone,escapeHtml as E,ID,fmt,colorSafe,scoreboard,stageComplete,teamStageValid,baseScore,stageScore,getTeam,getStage,memberRoster,nextPendingStageId,record,snapshot,countComplete} from './logic.js?v=4';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js';
 import {onValue,get,runTransaction,set} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 const $=id=>document.getElementById(id);
@@ -81,12 +81,50 @@ function render(){
  $('finish').hidden=e.finished;$('reopen').hidden=!e.finished;
  $('admin-activity').innerHTML=(e.activity||[]).slice(0,8).map(a=>`<div class="action-row"><span>${E(a.label)}</span><small>${new Date(a.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')||'<p class="subtle">No changes yet.</p>';
 }
+const racePlaces = [
+ {name:'1st', points:-2}, {name:'2nd', points:-1}, {name:'3rd', points:0},
+ {name:'4th', points:1}, {name:'5th', points:2}
+];
+const challengeMin = -99, challengeMax = 999;
+function challengeEditor(stage,team,score){
+ const race = /\bpairs?['’]?\s+race\b/i.test(stage.title?.trim() || '');
+ const places = race ? `<div class="race-places" role="group" aria-label="Pairs Race finishing place">
+  ${racePlaces.map(({name,points})=>`<button type="button" data-place-points="${points}" aria-pressed="${points===score}">
+   <span>${name}</span><strong>${points>0?'+':''}${String(points).replace('-', '−')}</strong>
+  </button>`).join('')}
+ </div>` : '';
+ return `<div class="challenge-entry">
+   <label for="challenge-points">${E(team.name)} · Challenge points</label>
+   ${places}
+   <div class="stepper challenge-stepper">
+    <button type="button" data-challenge-step="-1" aria-label="Subtract one point">−</button>
+    <input id="challenge-points" type="text" inputmode="text" autocomplete="off" spellcheck="false"
+     autocapitalize="off" placeholder="—" aria-describedby="challenge-hint" value="${Number.isInteger(score) ? score : ''}">
+    <button type="button" data-challenge-step="1" aria-label="Add one point">+</button>
+   </div>
+   <small id="challenge-hint">${race?'Tap a place or enter points, then save.':'Use − or +, or type a score. Enter 0 for no points.'}</small>
+  </div>`;
+}
+// A missing entry must stay distinct from an explicitly confirmed zero.
+function readChallenge(input){
+ const text = input.value.trim().replace(/^−/,'-');
+ if (!/^[+-]?\d+$/.test(text)) return null;
+ const score = Number(text);
+ return score >= challengeMin && score <= challengeMax ? score : null;
+}
+function syncChallenge(input){
+ const score = readChallenge(input);
+ input.setCustomValidity(score===null ? `Enter a whole number from ${challengeMin} to ${challengeMax}, including 0 for no points.` : '');
+ for (const button of $('score-editor').querySelectorAll('[data-place-points]')){
+  button.setAttribute('aria-pressed',String(Number(button.dataset.placePoints)===score));
+ }
+}
 function renderScore(e){
  const s=radioStage(e), t=radioTeam(e); if(!s||!t){$('score-editor').innerHTML='<p>Add a team and stage first.</p>';return;}
  $('stage-jump').innerHTML=e.stages.map(x=>selectOpt(x.id,stageTitle(x),s.id)).join('');
  $('stage-view-name').textContent=stageTitle(s);
  $('stage-view-rule').textContent=s.rule||'';
- $('stage-view-drink').textContent=s.kind==='hole'?s.drink:'Challenge points: enter a signed number for each team';
+ $('stage-view-drink').textContent=s.kind==='hole'?s.drink:'Team challenge';
  $('stage-status').textContent=e.skipped.includes(s.id)?'SKIPPED':stageComplete(e,s)?'✓ COUNTED':e.completed.includes(s.id)?'INCOMPLETE':s.id===e.currentStageId?'CURRENT':'NOT COMPLETED';
  $('stage-status').className=`chip ${stageComplete(e,s)?'green':e.skipped.includes(s.id)?'muted':'gold'}`;
  $('official-stage').textContent=stageTitle(getStage(e,e.currentStageId)||s);
@@ -94,7 +132,7 @@ function renderScore(e){
  const row=e.scores?.[s.id]?.[t.id];
  const roster=memberRoster(e,s,t);
  $('score-editor').innerHTML=s.kind==='hole'?`<div class="sip-grid">${roster.map(p=>`<label class="sip-box"><strong>${E(p.name)}</strong><span>SIPS</span><div class="stepper"><button type="button" data-step="-1" data-person="${E(p.id)}">−</button><input data-sip="${E(p.id)}" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="—" value="${row?.players?.[p.id]??''}" aria-label="${E(p.name)} sips"><button type="button" data-step="1" data-person="${E(p.id)}">+</button></div></label>`).join('')}</div><p class="subtle">Enter both players' sips. A blank box means not recorded; zero is a valid score.</p>`:
- `<label class="field">${E(t.name)} — challenge points<input id="challenge-points" class="input bold-input" type="number" step="1" min="-99" max="999" inputmode="numeric" placeholder="Must confirm a score, including 0" value="${Number.isInteger(row?.points)?row.points:''}"></label><p class="subtle">For the pairs race: 1st −2 · 2nd −1 · 3rd 0 · 4th +1 · 5th +2.</p>`;
+ challengeEditor(s,t,row?.points);
  $('score-live-total').textContent=teamStageValid(e,s,t)?fmt(stageScore(e,s,t)):'—';
  $('clear-score').disabled=!row||e.finished;
  $('stage-mark').disabled=e.finished||stageComplete(e,s)||e.skipped.includes(s.id);
@@ -125,7 +163,12 @@ function updatePlayerSelect(){
 async function saveScore(nextTeam=false){
  const e=state.event,s=radioStage(e),t=radioTeam(e);if(!mayEdit())throw Error('Reopen the event before editing.');
  let recordData;
- if(s.kind==='challenge')recordData={points:validateInteger($('challenge-points').value,-99,999,'Challenge score')};
+ if(s.kind==='challenge'){
+  const input = $('challenge-points');
+  syncChallenge(input);
+  if (!input.reportValidity()) return;
+  recordData = {points:readChallenge(input)};
+ }
  else{
   recordData={players:{}};
   for(const p of memberRoster(e,s,t)){
@@ -169,7 +212,11 @@ function renderSettings(){const e=state.event;
  $('tie-editor').innerHTML=ties.length?`<div class="notice"><strong>Tied scores:</strong> use the ↑ buttons to manually decide the order before finishing.</div>${ties.map(([pts,ids])=>`<div class="tie-group"><strong>${E(fmt(Number(pts)))} points</strong>${ids.map((id,i)=>{const t=getTeam(e,id);return `<div class="tie-entry"><span>${E(t?.icon)} ${E(t?.name)}</span><button class="btn subtle-btn" type="button" data-tie-up="${E(id)}" ${i===0||e.finished?'disabled':''}>↑ Rank higher</button></div>`}).join('')}</div>`).join('')}`:'<p class="subtle">No tied teams at present.</p>';
 }
 function updateScoreTotalPreview(){const e=state.event,s=radioStage(e);if(!s)return;const t=radioTeam(e);let val=null;
- if(s.kind==='challenge'){const x=$('challenge-points');if(x&&x.value.trim()!==''&&Number.isInteger(Number(x.value)))val=Number(x.value);}
+ if(s.kind==='challenge'){
+  const input = $('challenge-points');
+  syncChallenge(input);
+  val = readChallenge(input);
+ }
  else{const arr=[...document.querySelectorAll('[data-sip]')];if(arr.length&&arr.every(x=>x.value!==''&&Number.isInteger(Number(x.value))&&Number(x.value)>=0))val=arr.reduce((a,x)=>a+Number(x.value),0);}
  $('score-live-total').textContent=val===null?'—':fmt(val+(e.adjustments||[]).filter(a=>a.stageId===s.id&&a.teamId===t.id).reduce((v,a)=>v+a.points,0));
 }
@@ -185,7 +232,30 @@ function initClicks(){
  $('team-pills').addEventListener('click',ev=>{const b=ev.target.closest('[data-pick-team]');if(b){state.teamId=b.dataset.pickTeam;render();}});
  $('stage-prev').addEventListener('click',()=>{const e=state.event,i=e.stages.findIndex(s=>s.id===state.stageId);state.stageId=e.stages[Math.max(0,i-1)]?.id;render();});
  $('stage-next').addEventListener('click',()=>{const e=state.event,i=e.stages.findIndex(s=>s.id===state.stageId);state.stageId=e.stages[Math.min(e.stages.length-1,i+1)]?.id;render();});
- $('score-editor').addEventListener('click',ev=>{const b=ev.target.closest('[data-step]');if(!b)return;const input=[...document.querySelectorAll('[data-sip]')].find(x=>x.dataset.sip===b.dataset.person);if(!input)return;input.value=Math.max(0,(Number(input.value)||0)+Number(b.dataset.step));updateScoreTotalPreview();});
+ $('score-editor').addEventListener('click',ev=>{
+  const button = ev.target.closest('button');
+  if (!button || !mayEdit()) return;
+  const challenge = $('challenge-points');
+  if (challenge){
+   if (button.hasAttribute('data-place-points')){
+    challenge.value = button.dataset.placePoints;
+   } else if (button.hasAttribute('data-challenge-step')){
+    const current = readChallenge(challenge);
+    if (current===null && challenge.value.trim()!==''){
+     syncChallenge(challenge);
+     challenge.reportValidity();
+     return;
+    }
+    const next = (current ?? 0) + Number(button.dataset.challengeStep);
+    challenge.value = Math.max(challengeMin,Math.min(challengeMax,next));
+   }
+  } else {
+   const input = button.closest('.stepper')?.querySelector('[data-sip]');
+   if (!input) return;
+   input.value = Math.max(0,(Number(input.value)||0)+Number(button.dataset.step));
+  }
+  updateScoreTotalPreview();
+ });
  $('score-editor').addEventListener('input',updateScoreTotalPreview);
  $('score-save').addEventListener('click',()=>saveScore().catch(announce));
  $('score-save-next').addEventListener('click',()=>saveScore(true).catch(announce));

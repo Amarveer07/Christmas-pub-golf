@@ -1,5 +1,5 @@
 import {eventRef} from './config.js?v=3';
-import {defaultEvent,isCurrentSchema,normalise,escapeHtml as E,fmt,scoreboard,stageComplete,countComplete,progressState,nextPendingStageId,teamStageValid,baseScore,stageScore,stageAdj,globalAdj,memberRoster,getStage,getTeam} from './logic.js?v=3';
+import {defaultEvent,isCurrentSchema,normalise,escapeHtml as E,fmt,scoreboard,individualScores,stageComplete,countComplete,progressState,nextPendingStageId,teamStageValid,baseScore,stageScore,stageAdj,globalAdj,memberRoster,getStage,getTeam} from './logic.js?v=4';
 import {onValue} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 const $=s=>document.querySelector(s),page=document.body.dataset.page;
 const time=ts=>Number.isFinite(ts)?new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
@@ -33,10 +33,37 @@ function home(e){
  ${card('❄️ Night progress',`<div class="progress-top"><strong>${n} / ${max}</strong><span>scoring stages counted</span></div><div class="progress-track"><span style="width:${max?Math.round(n/max*100):0}%"></span></div><div class="compact-route">${e.stages.map(s=>`<span title="${E(stageName(s))}" class="progress-dot ${stageComplete(e,s)?'counted':e.skipped.includes(s.id)?'skipped':s.id===e.currentStageId?'selected':''}">${s.kind==='challenge'?'★':s.number}</span>`).join('')}</div><a class="text-link" href="route.html">See the full route ›</a>`)}
  </div></div>`;
 }
+function signed(n){
+ return n < 0 ? `−${fmt(-n)}` : n > 0 ? `+${fmt(n)}` : '0';
+}
+function memberRow(person, stats){
+ const {sips, adjustments, pending} = stats;
+ const total = sips + adjustments;
+ const notes = [];
+ if (adjustments) notes.push(`${fmt(sips)} ${sips === 1 ? 'sip' : 'sips'} ${signed(adjustments)}`);
+ if (pending !== null) notes.push(`${fmt(pending)} pending`);
+ return `<div class="member">
+   <span aria-hidden="true">⛄</span>
+   <div class="member-label"><strong>${E(person.name)}</strong>
+    ${notes.length ? `<small>${notes.join(' · ')}</small>` : ''}
+   </div>
+   <span class="member-score">${fmt(total)} <small>${Math.abs(total)===1?'pt':'pts'}</small></span>
+  </div>`;
+}
 function teams(e){
+ const {players,shared} = individualScores(e);
+ const totals = new Map(scoreboard(e).map(r => [r.team.id,r.points]));
  return `<div class="team-grid">${e.teams.map(t=>{
- const points=scoreboard(e).find(x=>x.team.id===t.id)?.points||0;
- return `<article class="panel team-panel" id="${E(t.id)}" style="--team:${E(t.color)}"><div class="team-icon">${E(t.icon)}</div><p class="eyebrow">FESTIVE DUO</p><h2>${E(t.name)}</h2><div class="team-members">${t.members.map(p=>`<div class="member"><span>⛄</span><strong>${E(p.name)}</strong></div>`).join('')}</div><div class="team-scoreline"><span>Current total</span><strong>${fmt(points)}</strong></div></article>`}).join('')}</div>`;
+  const sharedPoints = shared.get(t.id);
+  return `<article class="panel team-panel" id="${E(t.id)}" style="--team:${E(t.color)}">
+    <div class="team-icon">${E(t.icon)}</div>
+    <p class="eyebrow">${t.members.length===2?'FESTIVE DUO':'FESTIVE TEAM'}</p>
+    <h2>${E(t.name)}</h2>
+    <div class="team-members">${t.members.map(p=>memberRow(p,players.get(p.id))).join('')}</div>
+    ${sharedPoints ? `<div class="team-shared"><span>Team-only points</span><strong>${signed(sharedPoints)}</strong></div>` : ''}
+    <div class="team-scoreline"><span>Team total</span><strong>${fmt(totals.get(t.id))}</strong></div>
+   </article>`;
+ }).join('')}</div>`;
 }
 function stagesTable(e){
  // Each stage is a separate COLUMN, including the two between-pub challenges.
